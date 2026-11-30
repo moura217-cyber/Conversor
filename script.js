@@ -1,13 +1,13 @@
-// Conversor de Real e Dolar
+// Conversor Real <-> Dólar
 // API: AwesomeAPI (https://docs.awesomeapi.com.br/api-de-moedas)
 
 const API_URL = "https://economia.awesomeapi.com.br/json/last/USD-BRL";
 
-const estado = {
-    direcao: "BRL-USD", // "BRL-USD" = real para dolar, "USD-BRL" = dolar para real
-    cotacao: null //quantos reais valem 1 dolar
-};
+// O que o programa precisa lembrar
+let direcao = "BRL-USD"; // "BRL-USD" = reais para dólares | "USD-BRL" = o contrário
+let cotacao = null;      // quantos reais valem 1 dólar
 
+// Elementos da página
 const form = document.getElementById("form-conversao");
 const campoValor = document.getElementById("valor");
 const saida = document.getElementById("resultado");
@@ -17,89 +17,58 @@ const msgErro = document.getElementById("erro-valor");
 const infoCotacao = document.getElementById("cotacao-info");
 const btnInverter = document.getElementById("btn-inverter");
 
-const mascara = (typeof IMask !== "undefined")
-  ? IMask(campoValor, {
-      mask: Number,          // máscara numérica
-      scale: 2,              // 2 casas decimais
-      radix: ",",            // vírgula separa os centavos
-      thousandsSeparator: ".",
-      mapToRadix: ["."],     // se a pessoa digitar ponto, vira vírgula
-      min: 0
-    })
-  : null;
+// Pacote IMask: formata o campo enquanto a pessoa digita (ex.: 1.234,56)
+const mascara = IMask(campoValor, {
+  mask: Number,
+  scale: 2,
+  radix: ",",
+  thousandsSeparator: ".",
+  mapToRadix: ["."],
+  min: 0
+});
 
-  // Formatadores de moeda ("R$ 1.234,56" e "US$ 1.234,56")
+// Formatadores de moeda ("R$ 1.234,56" e "US$ 1.234,56")
 const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const formatoDolar = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
-
 
 // Busca a cotação na API com fetch
 async function buscarCotacao() {
   const resposta = await fetch(API_URL);
 
-
+  // fetch só dá erro se a internet cair; status 404/500 precisam ser checados à mão
   if (!resposta.ok) {
     throw new Error("A API respondeu com status " + resposta.status);
   }
 
-
   const dados = await resposta.json();
-  return {
-    valor: parseFloat(dados.USDBRL.bid),
-    data: dados.USDBRL.create_date
-  };
+  return dados.USDBRL; // tem os campos bid (cotação) e create_date (data)
 }
-
-
-function lerValorDigitado() {
-  const texto = campoValor.value.trim();
-  if (texto === "") {
-    return null;
-  }
-
-
-  const numero = mascara ? mascara.typedValue : Number(texto.replace(",", "."));
-  if (!Number.isFinite(numero) || numero < 0) {
-    return null;
-  }
-  return numero;
-}
-
 
 function converter() {
-  const valor = lerValorDigitado();
+  const valor = mascara.typedValue; // número pronto, ex.: 1234.56
 
-  if (valor === null) {
-    mostrarErro("Digite um número válido, por exemplo 150 ou 49,90.");
+  if (campoValor.value.trim() === "" || !Number.isFinite(valor)) {
+    msgErro.textContent = "Digite um número válido, por exemplo 150 ou 49,90.";
+    msgErro.hidden = false;
     return;
   }
-  if (estado.cotacao === null) {
-    mostrarErro("A cotação ainda não chegou. Tente de novo em instantes.");
+  if (cotacao === null) {
+    msgErro.textContent = "A cotação ainda não chegou. Tente de novo em instantes.";
+    msgErro.hidden = false;
     return;
   }
-  limparErro();
-
-  if (estado.direcao === "BRL-USD") {
-    saida.textContent = formatoDolar.format(valor / estado.cotacao);
-  } else {
-    saida.textContent = formatoReal.format(valor * estado.cotacao);
-  }
-}
-
-function mostrarErro(mensagem) {
-  msgErro.textContent = mensagem;
-  msgErro.hidden = false;
-  campoValor.setAttribute("aria-invalid", "true");
-}
-
-function limparErro() {
   msgErro.hidden = true;
-  campoValor.removeAttribute("aria-invalid");
+
+  if (direcao === "BRL-USD") {
+    saida.textContent = formatoDolar.format(valor / cotacao);
+  } else {
+    saida.textContent = formatoReal.format(valor * cotacao);
+  }
 }
 
 function inverterDirecao() {
-  const eraBRL = estado.direcao === "BRL-USD";
-  estado.direcao = eraBRL ? "USD-BRL" : "BRL-USD";
+  const eraBRL = direcao === "BRL-USD";
+  direcao = eraBRL ? "USD-BRL" : "BRL-USD";
   rotuloOrigem.textContent = eraBRL ? "Valor em dólares (USD)" : "Valor em reais (BRL)";
   rotuloDestino.textContent = eraBRL ? "Valor em reais (BRL)" : "Valor em dólares (USD)";
   converter();
@@ -107,11 +76,11 @@ function inverterDirecao() {
 
 async function iniciar() {
   try {
-    const atual = await buscarCotacao();
-    estado.cotacao = atual.valor;
+    const dados = await buscarCotacao();
+    cotacao = parseFloat(dados.bid);
     infoCotacao.textContent =
-      "Cotação usada: 1 dólar = " + formatoReal.format(atual.valor) +
-      " (atualizada em " + atual.data + ").";
+      "Cotação usada: 1 dólar = " + formatoReal.format(cotacao) +
+      " (atualizada em " + dados.create_date + ").";
     converter();
   } catch (erro) {
     console.error(erro);

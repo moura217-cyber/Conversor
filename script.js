@@ -1,9 +1,6 @@
 // Conversor Real <-> Dólar
 // API: AwesomeAPI (https://docs.awesomeapi.com.br/api-de-moedas)
 
-const API_URL = "https://economia.awesomeapi.com.br/json/last/USD-BRL";
-
-// O que o programa precisa lembrar
 let direcao = "BRL-USD"; // "BRL-USD" = reais para dólares | "USD-BRL" = o contrário
 let cotacao = null;      // quantos reais valem 1 dólar
 
@@ -27,65 +24,59 @@ const mascara = IMask(campoValor, {
   min: 0
 });
 
-// Formatadores de moeda ("R$ 1.234,56" e "US$ 1.234,56")
-const formatoReal = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-const formatoDolar = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "USD" });
-
-// Busca a cotação na API com fetch
-async function buscarCotacao() {
-  const resposta = await fetch(API_URL);
-
-  // fetch só dá erro se a internet cair; status 404/500 precisam ser checados à mão
-  if (!resposta.ok) {
-    throw new Error("A API respondeu com status " + resposta.status);
-  }
-
-  const dados = await resposta.json();
-  return dados.USDBRL; // tem os campos bid (cotação) e create_date (data)
-}
-
+// Faz a conversão e mostra o resultado
 function converter() {
-  const valor = mascara.typedValue; // número pronto, ex.: 1234.56
-
-  if (campoValor.value.trim() === "" || !Number.isFinite(valor)) {
-    msgErro.textContent = "Digite um número válido, por exemplo 150 ou 49,90.";
-    msgErro.hidden = false;
-    return;
-  }
-  if (cotacao === null) {
-    msgErro.textContent = "A cotação ainda não chegou. Tente de novo em instantes.";
+  if (campoValor.value === "" || cotacao === null) {
+    msgErro.textContent = "Digite um valor e aguarde a cotação carregar.";
     msgErro.hidden = false;
     return;
   }
   msgErro.hidden = true;
 
+  const valor = mascara.typedValue; // número pronto, ex.: 1234.56
+
   if (direcao === "BRL-USD") {
-    saida.textContent = formatoDolar.format(valor / cotacao);
+    saida.textContent = (valor / cotacao).toLocaleString("pt-BR", { style: "currency", currency: "USD" });
   } else {
-    saida.textContent = formatoReal.format(valor * cotacao);
+    saida.textContent = (valor * cotacao).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
   }
 }
 
+// Troca a direção (reais -> dólares ou dólares -> reais)
 function inverterDirecao() {
-  const eraBRL = direcao === "BRL-USD";
-  direcao = eraBRL ? "USD-BRL" : "BRL-USD";
-  rotuloOrigem.textContent = eraBRL ? "Valor em dólares (USD)" : "Valor em reais (BRL)";
-  rotuloDestino.textContent = eraBRL ? "Valor em reais (BRL)" : "Valor em dólares (USD)";
+  if (direcao === "BRL-USD") {
+    direcao = "USD-BRL";
+    rotuloOrigem.textContent = "Valor em dólares (USD)";
+    rotuloDestino.textContent = "Valor em reais (BRL)";
+  } else {
+    direcao = "BRL-USD";
+    rotuloOrigem.textContent = "Valor em reais (BRL)";
+    rotuloDestino.textContent = "Valor em dólares (USD)";
+  }
   converter();
 }
 
+// Busca a cotação na API quando a página abre
 async function iniciar() {
   try {
-    const dados = await buscarCotacao();
-    cotacao = parseFloat(dados.bid);
+    const resposta = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
+
+    // fetch só dá erro se a internet cair; status 404/500 precisam ser checados à mão
+    if (!resposta.ok) {
+      throw new Error("A API respondeu com status " + resposta.status);
+    }
+
+    const dados = await resposta.json();
+    cotacao = parseFloat(dados.USDBRL.bid);
+
     infoCotacao.textContent =
-      "Cotação usada: 1 dólar = " + formatoReal.format(cotacao) +
-      " (atualizada em " + dados.create_date + ").";
+      "Cotação usada: 1 dólar = " +
+      cotacao.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) +
+      " (atualizada em " + dados.USDBRL.create_date + ").";
     converter();
   } catch (erro) {
     console.error(erro);
-    infoCotacao.textContent =
-      "Não foi possível buscar a cotação agora. Verifique sua conexão e recarregue a página.";
+    infoCotacao.textContent = "Não foi possível buscar a cotação agora. Recarregue a página.";
   }
 }
 

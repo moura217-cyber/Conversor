@@ -1,10 +1,8 @@
-// Conversor Real <-> Dólar
 // API: AwesomeAPI (https://docs.awesomeapi.com.br/api-de-moedas)
 
-let direcao = "BRL-USD"; // "BRL-USD" = reais para dólares | "USD-BRL" = o contrário
+let direcao = "USD-BRL"; // "USD-BRL" = dólares para reais | "BRL-USD" = reais para dólar
 let cotacao = null;      // quantos reais valem 1 dólar
 
-// Elementos da página
 const form = document.getElementById("form-conversao");
 const campoValor = document.getElementById("valor");
 const saida = document.getElementById("resultado");
@@ -14,7 +12,6 @@ const msgErro = document.getElementById("erro-valor");
 const infoCotacao = document.getElementById("cotacao-info");
 const btnInverter = document.getElementById("btn-inverter");
 
-// Pacote IMask: formata o campo enquanto a pessoa digita (ex.: 1.234,56)
 const mascara = IMask(campoValor, {
   mask: Number,
   scale: 2,
@@ -24,7 +21,6 @@ const mascara = IMask(campoValor, {
   min: 0
 });
 
-// Faz a conversão e mostra o resultado
 function converter() {
   if (campoValor.value === "" || cotacao === null) {
     msgErro.textContent = "Digite um valor e aguarde a cotação carregar.";
@@ -42,7 +38,6 @@ function converter() {
   }
 }
 
-// Troca a direção (reais -> dólares ou dólares -> reais)
 function inverterDirecao() {
   if (direcao === "BRL-USD") {
     direcao = "USD-BRL";
@@ -56,12 +51,10 @@ function inverterDirecao() {
   converter();
 }
 
-// Busca a cotação na API quando a página abre
 async function iniciar() {
   try {
     const resposta = await fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL");
 
-    // fetch só dá erro se a internet cair; status 404/500 precisam ser checados à mão
     if (!resposta.ok) {
       throw new Error("A API respondeu com status " + resposta.status);
     }
@@ -69,10 +62,14 @@ async function iniciar() {
     const dados = await resposta.json();
     cotacao = parseFloat(dados.USDBRL.bid);
 
+    const partes = dados.USDBRL.create_date.split(" ");
+    const [ano, mes, dia] = partes[0].split("-");
+    const dataAtualizacao = dia + "/" + mes + "/" + ano + " às " + partes[1];
+
     infoCotacao.textContent =
       "Cotação usada: 1 dólar = " +
       cotacao.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) +
-      " (atualizada em " + dados.USDBRL.create_date + ").";
+      " (atualizada em " + dataAtualizacao + ").";
     converter();
   } catch (erro) {
     console.error(erro);
@@ -81,7 +78,7 @@ async function iniciar() {
 }
 
 form.addEventListener("submit", (evento) => {
-  evento.preventDefault(); // impede o formulário de recarregar a página
+  evento.preventDefault();
   converter();
 });
 btnInverter.addEventListener("click", inverterDirecao);
